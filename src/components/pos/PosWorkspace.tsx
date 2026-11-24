@@ -724,57 +724,6 @@ export default function PosWorkspace() {
       type: "success",
       text: `Sale completed! Invoice ${nextInvoiceNo} (${formatCurrency(grandTotal)}) saved to Sales List table${customerLabel}.`,
     });
-    // 7. Sync sale with MySQL backend and financial ledgers
-    const salePayload = {
-      idempotencyKey: `pos-${nextInvoiceNo}-${Date.now()}`,
-      invoiceNo: nextInvoiceNo,
-      customerId: activeCustomer && activeCustomer.id !== "walk-in" ? activeCustomer.id : null,
-      customerName: finalCustomerName,
-      customerPhone: finalCustomerPhone,
-      subtotal: Math.round(subtotal),
-      discount: Math.round(discountAmount),
-      taxAmount: Math.round(vatAmount),
-      totalAmount: Math.round(grandTotal),
-      paidAmount: finalPaid,
-      paymentMethod:
-        paymentMethod === "cash"
-          ? "Cash"
-          : paymentMethod === "bkash"
-          ? "bKash"
-          : paymentMethod === "nagad"
-          ? "Nagad"
-          : paymentMethod === "bank"
-          ? "Bank Transfer"
-          : "Due",
-      payments:
-        finalPaid > 0
-          ? [
-              {
-                method:
-                  paymentMethod === "cash"
-                    ? "Cash"
-                    : paymentMethod === "bkash"
-                    ? "bKash"
-                    : paymentMethod === "nagad"
-                    ? "Nagad"
-                    : paymentMethod === "bank"
-                    ? "Bank Transfer"
-                    : "Cash",
-                amount: finalPaid,
-              },
-            ]
-          : [],
-      compatibilityOverride: true,
-      managerOverride: true,
-      managerOverridePin: "1234",
-      items: cartLines.map((line) => ({
-        productId: line.product.id,
-        quantity: line.quantity,
-        unitPrice: line.product.sellingPrice,
-        discount: 0,
-        vehicleModel: (line.product as any).compatibility || "",
-      })),
-    };
 
     localStorage.removeItem("pos_autosaved_draft");
     setRecoveredDraft(null);

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Script from "next/script";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -31,14 +30,45 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="icon" href="/favicon.png?v=2" type="image/png" />
         <link rel="shortcut icon" href="/favicon.ico?v=2" type="image/x-icon" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
-        <Script
-          id="bis-skin-cleanup"
-          strategy="afterInteractive"
+        <script
           dangerouslySetInnerHTML={{
             __html: `
               (function() {
                 if (typeof window === 'undefined') return;
                 try {
+                  // 1. Filter out console errors triggered by browser extension attribute injections (Bitwarden / bis_skin_checked)
+                  var origError = console.error;
+                  console.error = function() {
+                    for (var i = 0; i < arguments.length; i++) {
+                      var arg = arguments[i];
+                      var text = (typeof arg === 'string' ? arg : (arg && arg.message ? arg.message : (arg && arg.stack ? arg.stack : '')));
+                      if (typeof text === 'string' && (text.indexOf('bis_skin_checked') !== -1 || (text.indexOf('hydration') !== -1 && text.indexOf('bis_skin') !== -1))) {
+                        return;
+                      }
+                    }
+                    return origError.apply(console, arguments);
+                  };
+
+                  var origWarn = console.warn;
+                  console.warn = function() {
+                    for (var i = 0; i < arguments.length; i++) {
+                      var arg = arguments[i];
+                      var text = (typeof arg === 'string' ? arg : (arg && arg.message ? arg.message : (arg && arg.stack ? arg.stack : '')));
+                      if (typeof text === 'string' && (text.indexOf('bis_skin_checked') !== -1 || (text.indexOf('hydration') !== -1 && text.indexOf('bis_skin') !== -1))) {
+                        return;
+                      }
+                    }
+                    return origWarn.apply(console, arguments);
+                  };
+
+                  // 2. Prevent setAttribute from setting bis_skin_checked
+                  var origSetAttr = Element.prototype.setAttribute;
+                  Element.prototype.setAttribute = function(name, value) {
+                    if (name === 'bis_skin_checked') return;
+                    return origSetAttr.apply(this, arguments);
+                  };
+
+                  // 3. Remove existing bis_skin_checked attributes
                   function cleanAttr(node) {
                     if (node && node.nodeType === 1) {
                       if (node.hasAttribute('bis_skin_checked')) node.removeAttribute('bis_skin_checked');
@@ -47,6 +77,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                       }
                     }
                   }
+
                   var obs = new MutationObserver(function(muts) {
                     for (var i = 0; i < muts.length; i++) {
                       var m = muts[i];

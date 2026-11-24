@@ -220,34 +220,13 @@ export default function ProductsWorkspace() {
     setSelectedId(savedProduct.id);
     setIsPanelOpen(true);
 
-    // Save directly to MySQL database table
-    try {
-      const res = await fetch("/api/products", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(savedProduct),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        showMessage({
-          type: "success",
-          text: `Product "${savedProduct.name}" (${savedProduct.code}) saved to database table!`,
-        });
-      } else {
-        showMessage({
-          type: "success",
-          text: `Product "${savedProduct.name}" saved locally (${data.error || "DB sync pending"}).`,
-        });
-      }
-    } catch {
-      showMessage({
-        type: "success",
-        text: `Product "${savedProduct.name}" saved to local storage.`,
-      });
-    }
+    showMessage({
+      type: "success",
+      text: `Product "${savedProduct.name}" (${savedProduct.code}) saved successfully!`,
+    });
   }
 
-  async function handleToggleStatus(product: Product) {
+  function handleToggleStatus(product: Product) {
     const nextStatus: ProductStatus = product.status === "Active" ? "Inactive" : "Active";
     const updated = products.map((item) =>
       item.id === product.id ? { ...item, status: nextStatus } : item
@@ -255,21 +234,11 @@ export default function ProductsWorkspace() {
     setProducts(updated);
     saveStoredProducts(updated);
 
-    try {
-      await fetch(`/api/products/${product.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: nextStatus }),
-      });
-    } catch {
-      // offline fallback
-    }
-
-    showMessage({ type: "success", text: `"${product.name}" marked as ${nextStatus.toLowerCase()} in database.` });
+    showMessage({ type: "success", text: `"${product.name}" marked as ${nextStatus.toLowerCase()}.` });
   }
 
-  async function handleDelete(product: Product) {
-    const confirmed = window.confirm(`Remove "${product.name}" from the product list and database?`);
+  function handleDelete(product: Product) {
+    const confirmed = window.confirm(`Remove "${product.name}" from the product list?`);
     if (!confirmed) return;
 
     const updated = products.filter((item) => item.id !== product.id);
@@ -284,12 +253,7 @@ export default function ProductsWorkspace() {
       setSelectedId(updated[0]?.id ?? null);
     }
 
-    try {
-      await fetch(`/api/products/${product.id}`, { method: "DELETE" });
-      showMessage({ type: "success", text: `"${product.name}" removed from database table.` });
-    } catch {
-      showMessage({ type: "success", text: `"${product.name}" was removed.` });
-    }
+    showMessage({ type: "success", text: `"${product.name}" was removed.` });
   }
 
   // Barcode Handlers
@@ -297,54 +261,33 @@ export default function ProductsWorkspace() {
     setBarcodeProduct(product);
   }
 
-  async function handleUpdateBarcode(targetProduct: Product, newBarcode: string) {
+  function handleUpdateBarcode(targetProduct: Product, newBarcode: string) {
     const updated = products.map((p) =>
       p.id === targetProduct.id ? { ...p, barcode: newBarcode } : p
     );
     setProducts(updated);
     saveStoredProducts(updated);
 
-    try {
-      await fetch(`/api/products/${targetProduct.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ barcode: newBarcode }),
-      });
-    } catch {
-      // offline fallback
-    }
-
     showMessage({
       type: "success",
-      text: `Barcode for "${targetProduct.name}" updated to ${newBarcode} in database.`,
+      text: `Barcode for "${targetProduct.name}" updated to ${newBarcode}.`,
     });
   }
 
-  async function handleUpdateBulkProducts(updatedList: Product[]) {
+  function handleUpdateBulkProducts(updatedList: Product[]) {
     const updatedMap = new Map(updatedList.map((p) => [p.id, p]));
     const nextList = products.map((p) => updatedMap.get(p.id) || p);
     setProducts(nextList);
     saveStoredProducts(nextList);
-
-    try {
-      await fetch("/api/products/bulk", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ products: updatedList }),
-      });
-    } catch {
-      // offline fallback
-    }
   }
 
   // Bulk Actions Handlers
-  async function handleBulkDelete() {
+  function handleBulkDelete() {
     const count = selectedIds.size;
     if (count === 0) return;
-    const confirmed = window.confirm(`Permanently remove ${count} selected products from database?`);
+    const confirmed = window.confirm(`Permanently remove ${count} selected products?`);
     if (!confirmed) return;
 
-    const idsToDelete = Array.from(selectedIds);
     const updated = products.filter((p) => !selectedIds.has(p.id));
     setProducts(updated);
     saveStoredProducts(updated);
@@ -353,45 +296,23 @@ export default function ProductsWorkspace() {
       setSelectedId(updated[0]?.id ?? null);
     }
 
-    try {
-      await Promise.all(idsToDelete.map((id) => fetch(`/api/products/${id}`, { method: "DELETE" })));
-      showMessage({ type: "success", text: `Removed ${count} selected products from database table.` });
-    } catch {
-      showMessage({ type: "success", text: `Removed ${count} selected products.` });
-    }
+    showMessage({ type: "success", text: `Removed ${count} selected products.` });
   }
 
-  async function handleBulkSetStatus(newStatus: ProductStatus) {
+  function handleBulkSetStatus(newStatus: ProductStatus) {
     const count = selectedIds.size;
     if (count === 0) return;
 
-    const idsToUpdate = Array.from(selectedIds);
     const updated = products.map((p) =>
       selectedIds.has(p.id) ? { ...p, status: newStatus } : p
     );
     setProducts(updated);
     saveStoredProducts(updated);
 
-    try {
-      await Promise.all(
-        idsToUpdate.map((id) =>
-          fetch(`/api/products/${id}`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ status: newStatus }),
-          })
-        )
-      );
-      showMessage({
-        type: "success",
-        text: `Marked ${count} product(s) as ${newStatus.toLowerCase()} in database table.`,
-      });
-    } catch {
-      showMessage({
-        type: "success",
-        text: `Marked ${count} product(s) as ${newStatus.toLowerCase()}.`,
-      });
-    }
+    showMessage({
+      type: "success",
+      text: `Marked ${count} product(s) as ${newStatus.toLowerCase()}.`,
+    });
   }
 
   function handleOpenImportModal() {
@@ -498,13 +419,6 @@ export default function ProductsWorkspace() {
 
     setProducts(finalProducts);
     saveStoredProducts(finalProducts);
-
-    // Persist imported items to MySQL Database table in bulk
-    fetch("/api/products/bulk", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ products: finalProducts }),
-    }).catch((err) => console.warn("Bulk import DB sync error:", err));
 
     if (finalProducts.length > 0 && (!selectedId || !finalProducts.some((p) => p.id === selectedId))) {
       setSelectedId(finalProducts[0].id);
