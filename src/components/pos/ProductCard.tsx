@@ -7,6 +7,8 @@ import { formatCurrency } from "@/lib/currency";
 
 interface ProductCardProps {
   product: Product;
+  displayPrice?: number;
+  priceBadge?: string;
   quantityInCart?: number;
   onAdd: (productId: string) => void;
   onIncrease?: (productId: string) => void;
@@ -21,6 +23,8 @@ const stockToneClassName = {
 
 export default function ProductCard({
   product,
+  displayPrice,
+  priceBadge,
   quantityInCart = 0,
   onAdd,
   onIncrease,
@@ -89,7 +93,14 @@ export default function ProductCard({
         </p>
       </div>
 
-      <p className="mt-2 text-lg font-bold text-slate-900">{formatCurrency(product.sellingPrice)}</p>
+      <div className="mt-2 flex items-center justify-between gap-1.5">
+        <p className="text-lg font-bold text-slate-900">{formatCurrency(displayPrice ?? product.sellingPrice)}</p>
+        {priceBadge && (
+          <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-700">
+            {priceBadge}
+          </span>
+        )}
+      </div>
 
       <div className="mt-2 flex items-center justify-between gap-2">
         <span

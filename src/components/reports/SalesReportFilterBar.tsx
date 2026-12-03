@@ -46,6 +46,8 @@ interface SalesReportFilterBarProps {
   onDateToChange: (value: string) => void;
   category: string;
   onCategoryChange: (value: string) => void;
+  salesChannel?: string;
+  onSalesChannelChange?: (value: string) => void;
   status: string;
   onStatusChange: (value: string) => void;
   sortBy: SalesReportSortBy;
@@ -69,6 +71,8 @@ export default function SalesReportFilterBar({
   onDateToChange,
   category,
   onCategoryChange,
+  salesChannel = "all",
+  onSalesChannelChange,
   status,
   onStatusChange,
   sortBy,
@@ -444,6 +448,23 @@ export default function SalesReportFilterBar({
             </option>
           ))}
         </select>
+
+        {/* Sales Channel / Report Type Filter */}
+        {onSalesChannelChange && (
+          <select
+            value={salesChannel}
+            onChange={(e) => onSalesChannelChange(e.target.value)}
+            className={selectCls}
+            aria-label="Filter by sales channel"
+          >
+            <option value="all">All Channels (Retail + Wholesale)</option>
+            <option value="Retail">Retail Sales</option>
+            <option value="Wholesale">Wholesale Sales</option>
+            <option value="Dealer">Dealer / Distributor Sales</option>
+            <option value="wholesale-dealer">Wholesale + Dealer Combined</option>
+            <option value="bulk">Bulk Orders (10+ Qty)</option>
+          </select>
+        )}
 
         {/* 5. Status Filter */}
         <select

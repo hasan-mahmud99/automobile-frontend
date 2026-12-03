@@ -22,7 +22,12 @@ import InventoryStatusBadge from "@/components/inventory/InventoryStatusBadge";
 import CategoryBadge from "@/components/products/CategoryBadge";
 import { getInventoryStatus } from "@/data/inventory";
 import { getProductDetail } from "@/data/productDetails";
-import type { Product } from "@/data/products";
+import {
+  getEffectiveDealerPrice,
+  getEffectiveMinWholesaleQty,
+  getEffectiveWholesalePrice,
+  type Product,
+} from "@/data/products";
 import { formatCurrency } from "@/lib/currency";
 import { getProductBarcode } from "@/lib/barcode";
 
@@ -238,13 +243,31 @@ export default function ProductDetailsPanel({
           />
           <DetailRow
             icon={DollarSign}
-            label="Selling Price (Sale)"
+            label="Retail Selling Price"
             value={<span className="font-bold text-emerald-600">{formatCurrency(product.sellingPrice)}</span>}
           />
           <DetailRow
             icon={DollarSign}
-            label="MRP / Retail"
-            value={formatCurrency(detail?.mrp ?? product.sellingPrice)}
+            label="Wholesale Price"
+            value={
+              <span className="font-bold text-blue-600">
+                {formatCurrency(getEffectiveWholesalePrice(product))}
+              </span>
+            }
+          />
+          <DetailRow
+            icon={DollarSign}
+            label="Dealer Price"
+            value={
+              <span className="font-bold text-violet-600">
+                {formatCurrency(getEffectiveDealerPrice(product))}
+              </span>
+            }
+          />
+          <DetailRow
+            icon={Package}
+            label="Min Wholesale Qty"
+            value={`${getEffectiveMinWholesaleQty(product)} ${product.unit}`}
           />
           <DetailRow
             icon={TrendingUp}

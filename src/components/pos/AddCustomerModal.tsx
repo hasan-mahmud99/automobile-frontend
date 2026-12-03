@@ -19,6 +19,7 @@ export default function AddCustomerModal({
 }: AddCustomerModalProps) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [customerType, setCustomerType] = useState<"Retail Customer" | "Wholesale Customer" | "Dealer / Distributor">("Retail Customer");
   const [group, setGroup] = useState<"Retailer" | "Workshop" | "Corporate" | "Distributor">("Retailer");
   const [error, setError] = useState("");
   const nameInputRef = useRef<HTMLInputElement>(null);
@@ -27,6 +28,7 @@ export default function AddCustomerModal({
     if (isOpen) {
       setName(initialName);
       setPhone("");
+      setCustomerType("Retail Customer");
       setGroup("Retailer");
       setError("");
       setTimeout(() => {
@@ -61,7 +63,7 @@ export default function AddCustomerModal({
       name: name.trim(),
       phone: phone.trim() || undefined,
       group,
-      type: "Regular Customer",
+      type: customerType,
     });
     handleClose();
   }
@@ -100,6 +102,26 @@ export default function AddCustomerModal({
             placeholder="e.g. 01711-223344"
             className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"
           />
+        </div>
+
+        <div>
+          <label htmlFor="customer-type" className="mb-1.5 block text-sm font-semibold text-slate-800">
+            Customer Type (Pricing Tier)
+          </label>
+          <select
+            id="customer-type"
+            value={customerType}
+            onChange={(event) => {
+              const val = event.target.value as "Retail Customer" | "Wholesale Customer" | "Dealer / Distributor";
+              setCustomerType(val);
+              if (val === "Dealer / Distributor") setGroup("Distributor");
+            }}
+            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"
+          >
+            <option value="Retail Customer">Retail Customer</option>
+            <option value="Wholesale Customer">Wholesale Customer</option>
+            <option value="Dealer / Distributor">Dealer / Distributor</option>
+          </select>
         </div>
 
         <div>

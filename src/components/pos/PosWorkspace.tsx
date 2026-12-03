@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, ChevronRight, ShoppingCart } from "lucide-react";
+import { CheckCircle2, ChevronRight, ShoppingCart, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import AddCustomerModal from "@/components/pos/AddCustomerModal";
 import CartPanel, { type ActionMessage, type CartLine } from "@/components/pos/CartPanel";
@@ -17,8 +17,22 @@ import {
   type DiscountMode,
   type PaymentMethodId,
 } from "@/data/pos";
-import { addStoredCustomer, getNextCustomerId, loadStoredCustomers, recordCustomerSale, updateStoredCustomer } from "@/data/customers";
-import { initialProducts, loadStoredProducts, saveStoredProducts, type Product } from "@/data/products";
+import {
+  addStoredCustomer,
+  getCustomerPriceTier,
+  getNextCustomerId,
+  loadStoredCustomers,
+  recordCustomerSale,
+  updateStoredCustomer,
+  type PriceTier,
+} from "@/data/customers";
+import {
+  initialProducts,
+  loadStoredProducts,
+  resolvePosUnitPrice,
+  saveStoredProducts,
+  type Product,
+} from "@/data/products";
 import {
   addStoredSalesInvoice,
   getStoredSalesInvoices,
@@ -56,6 +70,13 @@ export default function PosWorkspace() {
   const [newCustomerInitialName, setNewCustomerInitialName] = useState("");
   const [discountValue, setDiscountValue] = useState(0);
   const [discountMode, setDiscountMode] = useState<DiscountMode>("percent");
+  const [priceTier, setPriceTier] = useState<PriceTier>("retail");
+  const [managerOverride, setManagerOverride] = useState(false);
+  const [specialDiscount, setSpecialDiscount] = useState(0);
+  const [isManagerPinModalOpen, setIsManagerPinModalOpen] = useState(false);
+  const [isClearCartModalOpen, setIsClearCartModalOpen] = useState(false);
+  const [managerPinInput, setManagerPinInput] = useState("");
+  const [managerPinError, setManagerPinError] = useState("");
   const [vatPercent, setVatPercent] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodId>("cash");
   const [useAdvanceBalance, setUseAdvanceBalance] = useState(false);
@@ -131,15 +152,27 @@ export default function PosWorkspace() {
             phone: "",
             type: "Walk-in Customer",
           };
-          const mapped: Customer[] = stored.map((c) => ({
-            id: c.id,
-            customerId: c.customerId,
-            name: c.name,
-            phone: c.phone,
-            group: c.group,
-            location: c.location,
-            type: c.type,
-          }));
+          const mapped: Customer[] = stored.map((c) => {
+            const fallbackSeed = initialCustomers.find(
+              (seed) => seed.id === c.id || seed.customerId === c.customerId
+            );
+            const resolvedType =
+              c.type === "Regular Customer" && fallbackSeed?.type
+                ? fallbackSeed.type
+                : c.type;
+            return {
+              id: c.id,
+              customerId: c.customerId,
+              name: c.name,
+              phone: c.phone,
+              group: c.group,
+              location: c.location,
+              type: resolvedType,
+              advanceBalance: c.advanceBalance,
+              specialContractPrices: c.specialContractPrices ?? fallbackSeed?.specialContractPrices,
+              wholesaleDiscountPercent: c.wholesaleDiscountPercent ?? fallbackSeed?.wholesaleDiscountPercent,
+            };
+          });
           return [walkIn, ...mapped.filter((m) => m.id !== "walk-in")];
         });
       }
@@ -258,17 +291,49 @@ export default function PosWorkspace() {
     return sorted;
   }, [products, activeCategory, selectedBrand, stockFilter, searchQuery, sortBy]);
 
+  const activeCustomerObj = useMemo(
+    () => customers.find((c) => c.id === customerId),
+    [customers, customerId]
+  );
+
+  useEffect(() => {
+    if (activeCustomerObj) {
+      setPriceTier(getCustomerPriceTier(activeCustomerObj.type, activeCustomerObj.group));
+    } else {
+      setPriceTier("retail");
+    }
+  }, [activeCustomerObj]);
+
+  const activeContractPrices = (activeCustomerObj as any)?.specialContractPrices as
+    | Record<string, number>
+    | undefined;
+
   const cartLines: CartLine[] = useMemo(
     () =>
       cart
-        .map((line) => {
+        .map<CartLine | null>((line) => {
           const product =
             products.find((item) => item.id === line.productId) ||
             initialProducts.find((item) => item.id === line.productId);
-          return product ? { product, quantity: line.quantity } : null;
+          if (!product) return null;
+          const resolved = resolvePosUnitPrice(
+            product,
+            priceTier,
+            line.quantity,
+            activeContractPrices,
+            managerOverride
+          );
+          return {
+            product,
+            quantity: line.quantity,
+            unitPrice: resolved.unitPrice,
+            priceSource: resolved.priceSource,
+            belowMinWholesaleQty: resolved.belowMinWholesaleQty,
+            minWholesaleQty: resolved.minWholesaleQty,
+          };
         })
         .filter((line): line is CartLine => line !== null),
-    [cart, products],
+    [cart, products, priceTier, activeContractPrices, managerOverride],
   );
 
   const totalCartItems = useMemo(
@@ -277,14 +342,15 @@ export default function PosWorkspace() {
   );
 
   const subtotal = cartLines.reduce(
-    (sum, line) => sum + line.product.sellingPrice * line.quantity,
+    (sum, line) => sum + (line.unitPrice ?? line.product.sellingPrice) * line.quantity,
     0,
   );
   const discountAmount =
     discountMode === "percent"
       ? subtotal * (discountValue / 100)
       : Math.min(discountValue, subtotal);
-  const taxableAmount = Math.max(subtotal - discountAmount, 0);
+  const appliedSpecialDiscount = managerOverride ? Math.min(specialDiscount, Math.max(subtotal - discountAmount, 0)) : 0;
+  const taxableAmount = Math.max(subtotal - discountAmount - appliedSpecialDiscount, 0);
   const vatAmount = taxableAmount * (vatPercent / 100);
   const grandTotal = taxableAmount + vatAmount;
   const amountReceivedNumber = Number.parseFloat(amountReceived) || 0;
@@ -380,13 +446,17 @@ export default function PosWorkspace() {
 
   function handleClearAll() {
     if (cart.length === 0) return;
-    const confirmed = window.confirm("Clear all items from the current sale?");
-    if (!confirmed) return;
+    setIsClearCartModalOpen(true);
+  }
+
+  function confirmClearAll() {
     setCart([]);
     setDiscountValue(0);
+    setSpecialDiscount(0);
     setVatPercent(0);
     setAmountReceived("");
     setNote("");
+    setIsClearCartModalOpen(false);
     setActionMessage({ type: "success", text: "Cart cleared." });
     showToast("Cart cleared.");
   }
@@ -453,7 +523,7 @@ export default function PosWorkspace() {
       id: customer.id,
       customerId: cid,
       name: customer.name,
-      type: "Regular Customer",
+      type: (customer.type as any) || "Retail Customer",
       contactPerson: customer.name,
       phone: customer.phone || "N/A",
       email: `${customer.name.toLowerCase().replace(/[^a-z0-9]/g, "")}@example.com`,
@@ -553,7 +623,7 @@ export default function PosWorkspace() {
       id: `${nextInvoiceNo}-${idx + 1}`,
       product: line.product,
       quantity: line.quantity,
-      unitPrice: line.product.sellingPrice,
+      unitPrice: line.unitPrice ?? line.product.sellingPrice,
       discount: 0,
     }));
 
@@ -587,6 +657,8 @@ export default function PosWorkspace() {
     const orderStatus: "Paid" | "Due" = finalDue > 0 ? "Due" : "Paid";
 
     const now = new Date();
+    const resolvedChannel =
+      priceTier === "dealer" ? "Dealer" : priceTier === "wholesale" ? "Wholesale" : "Retail";
     const newInvoice: SalesInvoice = {
       id: `sl-${Date.now()}`,
       serial: nextSerial,
@@ -596,10 +668,17 @@ export default function PosWorkspace() {
       time: now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true }),
       customer: finalCustomerName,
       customerPhone: finalCustomerPhone || undefined,
+      customerType: activeCustomer?.type || "Retail Customer",
+      salesChannel: resolvedChannel,
+      salesman: "Counter Staff",
       items: totalCartItems,
       totalAmount: Math.round(grandTotal),
       paid: finalPaid,
       due: finalDue,
+      discountAmount: Math.round(discountAmount),
+      specialDiscount: Math.round(appliedSpecialDiscount),
+      managerOverride,
+      taxAmount: Math.round(vatAmount),
       paymentMethod,
       status: orderStatus,
       notes: note.trim() || undefined,
@@ -778,6 +857,20 @@ export default function PosWorkspace() {
         onSelectCustomer={handleSelectCustomer}
         onAddNewCustomerClick={handleOpenAddCustomerModal}
         onQuickAddCustomer={handleQuickAddCustomer}
+        priceTier={priceTier}
+        onPriceTierChange={setPriceTier}
+        managerOverride={managerOverride}
+        onRequestManagerUnlock={() => {
+          if (managerOverride) {
+            setManagerOverride(false);
+            setSpecialDiscount(0);
+            showToast("Manager Override disabled.");
+          } else {
+            setManagerPinInput("");
+            setManagerPinError("");
+            setIsManagerPinModalOpen(true);
+          }
+        }}
       />
 
       {/* Power Outage / Crash Recovery Alert Banner (Challenge 4) */}
@@ -849,6 +942,25 @@ export default function PosWorkspace() {
             onIncreaseProduct={handleIncrease}
             onDecreaseProduct={handleDecrease}
             cartMap={cartMap}
+            getProductDisplayPrice={(product) => {
+              const qty = cartMap[product.id] || 0;
+              const resolved = resolvePosUnitPrice(
+                product,
+                priceTier,
+                qty > 0 ? qty : priceTier === "wholesale" ? (product.minWholesaleQty || 10) : 1,
+                activeContractPrices,
+                managerOverride
+              );
+              const badge =
+                resolved.priceSource === "contract"
+                  ? "Contract"
+                  : resolved.priceSource === "dealer"
+                  ? "Dealer"
+                  : resolved.priceSource === "wholesale"
+                  ? "Wholesale"
+                  : undefined;
+              return { price: resolved.unitPrice, badge };
+            }}
           />
         </div>
 
@@ -890,6 +1002,15 @@ export default function PosWorkspace() {
             useAdvanceBalance={useAdvanceBalance}
             onToggleUseAdvanceBalance={() => setUseAdvanceBalance((v) => !v)}
             advanceDeduction={currentAdvanceDeduction}
+            priceTier={priceTier}
+            specialDiscount={specialDiscount}
+            onSpecialDiscountChange={setSpecialDiscount}
+            managerOverride={managerOverride}
+            onRequestManagerUnlock={() => {
+              setManagerPinInput("");
+              setManagerPinError("");
+              setIsManagerPinModalOpen(true);
+            }}
           />
         </div>
       </div>
@@ -951,6 +1072,111 @@ export default function PosWorkspace() {
           setCompletedLines([]);
         }}
       />
+
+      {/* Clear Cart Confirmation Modal */}
+      {isClearCartModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+          onClick={() => setIsClearCartModalOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="clear-cart-title"
+            className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3.5">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-600">
+                <Trash2 className="h-5 w-5" strokeWidth={2} />
+              </span>
+              <div>
+                <h3 id="clear-cart-title" className="text-base font-bold text-slate-900">
+                  Clear Current Sale?
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                  This will remove all <span className="font-semibold text-slate-700">{totalCartItems}</span> item(s) and reset discounts from your active cart.
+                </p>
+              </div>
+            </div>
+            <div className="mt-5 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setIsClearCartModalOpen(false)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmClearAll}
+                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-rose-700 cursor-pointer"
+              >
+                Clear All Items
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Manager Override / Special Discount PIN Modal */}
+      {isManagerPinModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
+            <h3 className="text-base font-bold text-slate-900">Manager Authorization</h3>
+            <p className="mt-1 text-xs text-slate-500">
+              Enter Manager PIN (default: <span className="font-mono font-bold text-slate-700">1234</span>) to unlock wholesale min-qty override &amp; special discount.
+            </p>
+            <input
+              type="password"
+              value={managerPinInput}
+              onChange={(e) => {
+                setManagerPinInput(e.target.value);
+                setManagerPinError("");
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  if (managerPinInput.trim() === "1234") {
+                    setManagerOverride(true);
+                    setIsManagerPinModalOpen(false);
+                    showToast("Manager Override & Special Discount unlocked!");
+                  } else {
+                    setManagerPinError("Invalid PIN. Try 1234.");
+                  }
+                }
+              }}
+              placeholder="Enter PIN (1234)"
+              autoFocus
+              className="mt-3 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-mono text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+            />
+            {managerPinError && <p className="mt-1 text-xs font-medium text-rose-600">{managerPinError}</p>}
+            <div className="mt-4 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsManagerPinModalOpen(false)}
+                className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (managerPinInput.trim() === "1234") {
+                    setManagerOverride(true);
+                    setIsManagerPinModalOpen(false);
+                    showToast("Manager Override & Special Discount unlocked!");
+                  } else {
+                    setManagerPinError("Invalid PIN. Try 1234.");
+                  }
+                }}
+                className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-700 cursor-pointer"
+              >
+                Unlock
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

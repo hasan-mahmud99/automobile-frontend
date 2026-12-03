@@ -22,15 +22,17 @@ import Link from "next/link";
 import StatusBadge from "@/components/common/StatusBadge";
 import CustomerGroupBadge from "@/components/customers/CustomerGroupBadge";
 import CustomerStatusBadge from "@/components/customers/CustomerStatusBadge";
-import type { CustomerDetail } from "@/data/customers";
+import { updateStoredCustomer, type CustomerDetail } from "@/data/customers";
+import { initialProducts, loadStoredProducts } from "@/data/products";
 import { formatCurrency } from "@/lib/currency";
 
-type DetailTab = "details" | "financial" | "purchase-history";
+type DetailTab = "details" | "financial" | "purchase-history" | "contract-pricing";
 
 const tabs: { id: DetailTab; label: string }[] = [
   { id: "details", label: "Details" },
   { id: "financial", label: "Financial" },
   { id: "purchase-history", label: "Purchase History" },
+  { id: "contract-pricing", label: "Contract Pricing" },
 ];
 
 interface CustomerDetailsPanelProps {
@@ -40,6 +42,9 @@ interface CustomerDetailsPanelProps {
 
 export default function CustomerDetailsPanel({ detail, onEditClick }: CustomerDetailsPanelProps) {
   const [activeTab, setActiveTab] = useState<DetailTab>("details");
+  const [contractProductId, setContractProductId] = useState(initialProducts[0]?.id || "");
+  const [contractPriceInput, setContractPriceInput] = useState("");
+  const [localContracts, setLocalContracts] = useState<Record<string, number> | null>(null);
 
   if (!detail) {
     return (
@@ -111,6 +116,7 @@ export default function CustomerDetailsPanel({ detail, onEditClick }: CustomerDe
 
       {activeTab === "details" && (
         <div className="divide-y divide-slate-50 text-sm">
+          <DetailRow icon={Tag} label="Customer Type" value={customer.type} />
           <DetailRow icon={User} label="Contact Person" value={customer.contactPerson} />
           <DetailRow icon={Phone} label="Phone" value={customer.phone} />
           <DetailRow icon={Mail} label="Email" value={customer.email} />
@@ -173,6 +179,98 @@ export default function CustomerDetailsPanel({ detail, onEditClick }: CustomerDe
           )}
         </div>
       )}
+
+      {activeTab === "contract-pricing" && (() => {
+        const products = typeof window !== "undefined" ? loadStoredProducts() : initialProducts;
+        const contracts = localContracts ?? customer.specialContractPrices ?? {};
+        const entries = Object.entries(contracts);
+
+        function handleSaveContract() {
+          const price = parseFloat(contractPriceInput);
+          if (!contractProductId || isNaN(price) || price <= 0) return;
+          const next = { ...contracts, [contractProductId]: price };
+          setLocalContracts(next);
+          updateStoredCustomer({ ...customer, specialContractPrices: next });
+          setContractPriceInput("");
+        }
+
+        function handleRemoveContract(prodId: string) {
+          const next = { ...contracts };
+          delete next[prodId];
+          setLocalContracts(next);
+          updateStoredCustomer({ ...customer, specialContractPrices: next });
+        }
+
+        return (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2.5">
+              <p className="text-xs font-bold text-slate-700">Set Special Contract Price</p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <select
+                  value={contractProductId}
+                  onChange={(e) => setContractProductId(e.target.value)}
+                  className="sm:col-span-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+                >
+                  {products.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.code}) — Retail {formatCurrency(p.sellingPrice)}
+                    </option>
+                  ))}
+                </select>
+                <div className="flex gap-1.5">
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder="Price ৳"
+                    value={contractPriceInput}
+                    onChange={(e) => setContractPriceInput(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-900"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveContract}
+                    className="shrink-0 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700 cursor-pointer"
+                  >
+                    Save
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {entries.length === 0 ? (
+              <p className="py-4 text-center text-xs text-slate-400">
+                No special contract prices set for this customer.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100 rounded-xl border border-slate-100">
+                {entries.map(([prodId, price]) => {
+                  const prod = products.find((p) => p.id === prodId);
+                  return (
+                    <div key={prodId} className="flex items-center justify-between px-3 py-2 text-xs">
+                      <div>
+                        <p className="font-semibold text-slate-800">{prod ? prod.name : prodId}</p>
+                        <p className="text-[11px] text-slate-400">
+                          {prod ? `${prod.code} · Retail ${formatCurrency(prod.sellingPrice)}` : "Custom SKU"}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="font-mono font-bold text-emerald-700">{formatCurrency(price)}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveContract(prodId)}
+                          className="text-rose-500 hover:underline font-semibold cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 }

@@ -58,6 +58,9 @@ export default function AddProductWorkspace() {
   const [productType, setProductType] = useState<ProductType>("Bike Parts");
   const [purchasePrice, setPurchasePrice] = useState("320");
   const [sellingPrice, setSellingPrice] = useState("450");
+  const [wholesalePrice, setWholesalePrice] = useState("400");
+  const [dealerPrice, setDealerPrice] = useState("370");
+  const [minWholesaleQty, setMinWholesaleQty] = useState("10");
   const [taxVat, setTaxVat] = useState("5%");
   const [openingStock, setOpeningStock] = useState("45");
   const [reorderLevel, setReorderLevel] = useState("10");
@@ -118,6 +121,9 @@ export default function AddProductWorkspace() {
       productType,
       purchasePrice: Number(purchasePrice),
       sellingPrice: Number(sellingPrice),
+      wholesalePrice: Number(wholesalePrice) > 0 ? Number(wholesalePrice) : undefined,
+      dealerPrice: Number(dealerPrice) > 0 ? Number(dealerPrice) : undefined,
+      minWholesaleQty: Number(minWholesaleQty) > 0 ? Number(minWholesaleQty) : 10,
       stock: Number(openingStock) || 0,
       reorderLevel: Number(reorderLevel) || 10,
       warehouse,
@@ -134,7 +140,7 @@ export default function AddProductWorkspace() {
 
     setErrors({});
     setIsSubmitted(true);
-    setActionMessage({ type: "success", text: `Product ${code} ("${name.trim()}") was created successfully.` });
+    setActionMessage({ type: "success", text: `Product ${code} ("${name.trim()}") was created and saved.` });
 
     window.setTimeout(() => router.push("/products"), 1200);
   }
@@ -217,6 +223,12 @@ export default function AddProductWorkspace() {
             onPurchasePriceChange={setPurchasePrice}
             sellingPrice={sellingPrice}
             onSellingPriceChange={setSellingPrice}
+            wholesalePrice={wholesalePrice}
+            onWholesalePriceChange={setWholesalePrice}
+            dealerPrice={dealerPrice}
+            onDealerPriceChange={setDealerPrice}
+            minWholesaleQty={minWholesaleQty}
+            onMinWholesaleQtyChange={setMinWholesaleQty}
             taxVat={taxVat}
             onTaxVatChange={setTaxVat}
             purchasePriceError={errors.purchasePrice}

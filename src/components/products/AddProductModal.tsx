@@ -53,6 +53,9 @@ export default function AddProductModal({
   const [productType, setProductType] = useState<ProductType>("Bike Parts");
   const [purchasePrice, setPurchasePrice] = useState("");
   const [sellingPrice, setSellingPrice] = useState("");
+  const [wholesalePrice, setWholesalePrice] = useState("");
+  const [dealerPrice, setDealerPrice] = useState("");
+  const [minWholesaleQty, setMinWholesaleQty] = useState("10");
   const [stock, setStock] = useState("10");
   const [reorderLevel, setReorderLevel] = useState("5");
   const [warehouse, setWarehouse] = useState<Warehouse>(warehouses[0]);
@@ -86,6 +89,9 @@ export default function AddProductModal({
         setProductType(editingProduct.productType || "Bike Parts");
         setPurchasePrice(editingProduct.purchasePrice.toString());
         setSellingPrice(editingProduct.sellingPrice.toString());
+        setWholesalePrice(editingProduct.wholesalePrice ? editingProduct.wholesalePrice.toString() : "");
+        setDealerPrice(editingProduct.dealerPrice ? editingProduct.dealerPrice.toString() : "");
+        setMinWholesaleQty((editingProduct.minWholesaleQty || 10).toString());
         setStock(editingProduct.stock.toString());
         setReorderLevel(editingProduct.reorderLevel.toString());
         const matchWh = warehouses.find((w) => w === editingProduct.warehouse) || warehouses[0];
@@ -103,6 +109,9 @@ export default function AddProductModal({
         setProductType("Bike Parts");
         setPurchasePrice("");
         setSellingPrice("");
+        setWholesalePrice("");
+        setDealerPrice("");
+        setMinWholesaleQty("10");
         setStock("15");
         setReorderLevel("5");
         setWarehouse(warehouses[0]);
@@ -155,6 +164,9 @@ export default function AddProductModal({
     }
 
     const reorder = parseInt(reorderLevel, 10) || 5;
+    const parsedWholesale = parseFloat(wholesalePrice);
+    const parsedDealer = parseFloat(dealerPrice);
+    const parsedMinQty = parseInt(minWholesaleQty, 10);
 
     const newProduct: Product = {
       id: editingProduct?.id || `prd-${Date.now()}`,
@@ -167,6 +179,9 @@ export default function AddProductModal({
       productType,
       purchasePrice: buyPrice,
       sellingPrice: sellPrice,
+      wholesalePrice: !isNaN(parsedWholesale) && parsedWholesale > 0 ? parsedWholesale : undefined,
+      dealerPrice: !isNaN(parsedDealer) && parsedDealer > 0 ? parsedDealer : undefined,
+      minWholesaleQty: !isNaN(parsedMinQty) && parsedMinQty > 0 ? parsedMinQty : 10,
       stock: stockQty,
       reorderLevel: reorder,
       warehouse,
@@ -374,17 +389,63 @@ export default function AddProductModal({
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Selling Price (৳) *
+                    Retail Selling Price (৳) *
                   </label>
                   <input
                     type="number"
                     min="1"
                     step="any"
                     required
-                    placeholder="e.g. 750"
+                    placeholder="e.g. 800"
                     value={sellingPrice}
                     onChange={(e) => setSellingPrice(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-emerald-600 focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Wholesale Price (৳)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    step="any"
+                    placeholder="e.g. 700"
+                    value={wholesalePrice}
+                    onChange={(e) => setWholesalePrice(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-blue-600 focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Dealer Price (৳)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    step="any"
+                    placeholder="e.g. 650"
+                    value={dealerPrice}
+                    onChange={(e) => setDealerPrice(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-violet-600 focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Min Wholesale Qty
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder="10"
+                    value={minWholesaleQty}
+                    onChange={(e) => setMinWholesaleQty(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:border-blue-500 focus:outline-none"
                   />
                 </div>
               </div>

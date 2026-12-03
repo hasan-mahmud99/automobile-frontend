@@ -31,6 +31,7 @@ interface ProductCatalogPanelProps {
   onIncreaseProduct?: (productId: string) => void;
   onDecreaseProduct?: (productId: string) => void;
   cartMap: Record<string, number>;
+  getProductDisplayPrice?: (product: Product) => { price: number; badge?: string };
 }
 
 export default function ProductCatalogPanel({
@@ -53,6 +54,7 @@ export default function ProductCatalogPanel({
   onIncreaseProduct,
   onDecreaseProduct,
   cartMap,
+  getProductDisplayPrice,
 }: ProductCatalogPanelProps) {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -415,16 +417,21 @@ export default function ProductCatalogPanel({
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 xl:grid-cols-4 max-h-[calc(100vh-220px)] overflow-y-auto pr-1 scrollbar-thin">
-          {products.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              quantityInCart={cartMap[product.id] || 0}
-              onAdd={onAddProduct}
-              onIncrease={onIncreaseProduct}
-              onDecrease={onDecreaseProduct}
-            />
-          ))}
+          {products.map((product) => {
+            const priceInfo = getProductDisplayPrice ? getProductDisplayPrice(product) : undefined;
+            return (
+              <ProductCard
+                key={product.id}
+                product={product}
+                displayPrice={priceInfo?.price}
+                priceBadge={priceInfo?.badge}
+                quantityInCart={cartMap[product.id] || 0}
+                onAdd={onAddProduct}
+                onIncrease={onIncreaseProduct}
+                onDecrease={onDecreaseProduct}
+              />
+            );
+          })}
         </div>
       )}
     </div>

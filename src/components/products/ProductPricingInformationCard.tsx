@@ -8,6 +8,12 @@ interface ProductPricingInformationCardProps {
   onPurchasePriceChange: (value: string) => void;
   sellingPrice: string;
   onSellingPriceChange: (value: string) => void;
+  wholesalePrice?: string;
+  onWholesalePriceChange?: (value: string) => void;
+  dealerPrice?: string;
+  onDealerPriceChange?: (value: string) => void;
+  minWholesaleQty?: string;
+  onMinWholesaleQtyChange?: (value: string) => void;
   taxVat: string;
   onTaxVatChange: (value: string) => void;
   purchasePriceError?: string;
@@ -24,6 +30,12 @@ export default function ProductPricingInformationCard({
   onPurchasePriceChange,
   sellingPrice,
   onSellingPriceChange,
+  wholesalePrice = "",
+  onWholesalePriceChange,
+  dealerPrice = "",
+  onDealerPriceChange,
+  minWholesaleQty = "10",
+  onMinWholesaleQtyChange,
   taxVat,
   onTaxVatChange,
   purchasePriceError,
@@ -65,7 +77,7 @@ export default function ProductPricingInformationCard({
 
         <div>
           <label htmlFor="product-sale-price" className={labelClassName}>
-            Sale Price <span className="text-red-500">*</span>
+            Retail Sale Price <span className="text-red-500">*</span>
           </label>
           <div className="relative">
             <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">
@@ -112,6 +124,64 @@ export default function ProductPricingInformationCard({
             {profitMargin.toFixed(1)}%
           </p>
           <p className="text-xs text-emerald-600">({formatCurrency(profitPerUnit)} per unit)</p>
+        </div>
+      </div>
+
+      {/* Wholesale & Dealer Pricing Tier */}
+      <div className="mt-4 grid grid-cols-1 gap-4 border-t border-slate-100 pt-4 sm:grid-cols-3">
+        <div>
+          <label htmlFor="product-wholesale-price" className={labelClassName}>
+            Wholesale Price
+          </label>
+          <div className="relative">
+            <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+              {CURRENCY_SYMBOL}
+            </span>
+            <input
+              id="product-wholesale-price"
+              type="number"
+              min={0}
+              value={wholesalePrice}
+              onChange={(event) => onWholesalePriceChange?.(event.target.value)}
+              placeholder="e.g. 700"
+              className={iconInputClassName}
+            />
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor="product-dealer-price" className={labelClassName}>
+            Dealer Price
+          </label>
+          <div className="relative">
+            <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+              {CURRENCY_SYMBOL}
+            </span>
+            <input
+              id="product-dealer-price"
+              type="number"
+              min={0}
+              value={dealerPrice}
+              onChange={(event) => onDealerPriceChange?.(event.target.value)}
+              placeholder="e.g. 650"
+              className={iconInputClassName}
+            />
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor="product-min-wholesale-qty" className={labelClassName}>
+            Min Wholesale Qty
+          </label>
+          <input
+            id="product-min-wholesale-qty"
+            type="number"
+            min={1}
+            value={minWholesaleQty}
+            onChange={(event) => onMinWholesaleQtyChange?.(event.target.value)}
+            placeholder="10"
+            className={inputClassName}
+          />
         </div>
       </div>
     </div>

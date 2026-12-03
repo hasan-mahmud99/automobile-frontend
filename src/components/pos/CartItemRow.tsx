@@ -6,6 +6,10 @@ interface CartItemRowProps {
   index: number;
   product: Product;
   quantity: number;
+  unitPrice?: number;
+  priceSource?: "contract" | "dealer" | "wholesale" | "retail";
+  belowMinWholesaleQty?: boolean;
+  minWholesaleQty?: number;
   onIncrease: (productId: string) => void;
   onDecrease: (productId: string) => void;
   onRemove: (productId: string) => void;
@@ -15,12 +19,17 @@ export default function CartItemRow({
   index,
   product,
   quantity,
+  unitPrice,
+  priceSource = "retail",
+  belowMinWholesaleQty = false,
+  minWholesaleQty = 10,
   onIncrease,
   onDecrease,
   onRemove,
 }: CartItemRowProps) {
   const Icon = product.icon;
-  const subtotal = product.sellingPrice * quantity;
+  const effectivePrice = unitPrice ?? product.sellingPrice;
+  const subtotal = effectivePrice * quantity;
 
   return (
     <tr className="border-t border-slate-100 hover:bg-slate-50/60">
@@ -32,7 +41,27 @@ export default function CartItemRow({
           </span>
           <div className="min-w-0 max-w-[130px] sm:max-w-[150px]">
             <p className="truncate text-xs font-semibold text-slate-900 leading-tight" title={product.name}>{product.name}</p>
-            <p className="text-[10px] text-slate-400 font-mono">{product.code}</p>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-[10px] text-slate-400 font-mono">{product.code}</span>
+              {priceSource !== "retail" && (
+                <span
+                  className={`rounded px-1 py-0.2 text-[9px] font-bold uppercase ${
+                    priceSource === "contract"
+                      ? "bg-amber-100 text-amber-800"
+                      : priceSource === "dealer"
+                      ? "bg-violet-100 text-violet-700"
+                      : "bg-blue-100 text-blue-700"
+                  }`}
+                >
+                  {priceSource}
+                </span>
+              )}
+              {belowMinWholesaleQty && (
+                <span className="rounded bg-amber-50 px-1 text-[9px] font-semibold text-amber-700">
+                  Min {minWholesaleQty}
+                </span>
+              )}
+            </div>
           </div>
         </div>
       </td>
@@ -58,7 +87,7 @@ export default function CartItemRow({
         </div>
       </td>
       <td className="whitespace-nowrap py-1.5 pr-2 text-right text-xs text-slate-600 font-mono">
-        {formatCurrency(product.sellingPrice)}
+        {formatCurrency(effectivePrice)}
       </td>
       <td className="whitespace-nowrap py-1.5 pr-2 text-right text-xs font-bold text-slate-900 font-mono">
         {formatCurrency(subtotal)}

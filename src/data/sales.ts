@@ -54,6 +54,8 @@ export const salesPaymentMethods: PaymentMethodOption[] = paymentMethods.filter(
   (method) => method.id !== "due",
 );
 
+export type SalesChannel = "Retail" | "Wholesale" | "Dealer";
+
 export interface SalesInvoice {
   id: string;
   serial: number;
@@ -64,10 +66,17 @@ export interface SalesInvoice {
   customer: string;
   customerPhone?: string;
   customerAddress?: string;
+  customerType?: string;
+  salesChannel?: SalesChannel;
   items: number;
   totalAmount: number;
   paid: number;
   due: number;
+  discountAmount?: number;
+  specialDiscount?: number;
+  managerOverride?: boolean;
+  taxAmount?: number;
+  salesman?: string;
   paymentMethod: PaymentMethodId;
   status: OrderStatus;
   notes?: string;
@@ -75,16 +84,16 @@ export interface SalesInvoice {
 }
 
 export const initialSalesInvoices: SalesInvoice[] = [
-  { id: "sl1", serial: 125, invoiceNo: "SL-000125", dateISO: "2024-11-24", date: "24 Nov 2024", time: "10:45 AM", customer: "Rahim Autos", items: 3, totalAmount: 2450, paid: 2450, due: 0, paymentMethod: "cash", status: "Paid" },
-  { id: "sl2", serial: 124, invoiceNo: "SL-000124", dateISO: "2024-11-24", date: "24 Nov 2024", time: "09:20 AM", customer: "Karim Bike Parts", items: 5, totalAmount: 3200, paid: 3200, due: 0, paymentMethod: "bkash", status: "Paid" },
-  { id: "sl3", serial: 123, invoiceNo: "SL-000123", dateISO: "2024-11-23", date: "23 Nov 2024", time: "06:15 PM", customer: "Walk-in Customer", items: 2, totalAmount: 1180, paid: 1000, due: 180, paymentMethod: "nagad", status: "Due" },
-  { id: "sl4", serial: 122, invoiceNo: "SL-000122", dateISO: "2024-11-23", date: "23 Nov 2024", time: "03:40 PM", customer: "Sohan Motors", items: 4, totalAmount: 2960, paid: 2960, due: 0, paymentMethod: "bank", status: "Paid" },
-  { id: "sl5", serial: 121, invoiceNo: "SL-000121", dateISO: "2024-11-22", date: "22 Nov 2024", time: "11:22 AM", customer: "Mizan Auto", items: 1, totalAmount: 850, paid: 850, due: 0, paymentMethod: "cash", status: "Paid" },
-  { id: "sl6", serial: 120, invoiceNo: "SL-000120", dateISO: "2024-11-22", date: "22 Nov 2024", time: "10:10 AM", customer: "Alif Enterprise", items: 6, totalAmount: 4500, paid: 4000, due: 500, paymentMethod: "bkash", status: "Due" },
-  { id: "sl7", serial: 119, invoiceNo: "SL-000119", dateISO: "2024-11-21", date: "21 Nov 2024", time: "05:30 PM", customer: "Tarek Auto Parts", items: 8, totalAmount: 6240, paid: 6240, due: 0, paymentMethod: "nagad", status: "Paid" },
-  { id: "sl8", serial: 118, invoiceNo: "SL-000118", dateISO: "2024-11-21", date: "21 Nov 2024", time: "01:15 PM", customer: "Friends Motors", items: 3, totalAmount: 1950, paid: 1500, due: 450, paymentMethod: "bank", status: "Due" },
-  { id: "sl9", serial: 117, invoiceNo: "SL-000117", dateISO: "2024-11-20", date: "20 Nov 2024", time: "04:20 PM", customer: "Rafiq Bike House", items: 4, totalAmount: 3600, paid: 3600, due: 0, paymentMethod: "cash", status: "Paid" },
-  { id: "sl10", serial: 116, invoiceNo: "SL-000116", dateISO: "2024-11-20", date: "20 Nov 2024", time: "11:05 AM", customer: "New Star Auto", items: 2, totalAmount: 1400, paid: 1000, due: 400, paymentMethod: "bkash", status: "Due" },
+  { id: "sl1", serial: 125, invoiceNo: "SL-000125", dateISO: "2024-11-24", date: "24 Nov 2024", time: "10:45 AM", customer: "Rahim Autos", salesChannel: "Retail", customerType: "Retail Customer", salesman: "Hasan Mahmud", items: 3, totalAmount: 2450, paid: 2450, due: 0, discountAmount: 50, paymentMethod: "cash", status: "Paid" },
+  { id: "sl2", serial: 124, invoiceNo: "SL-000124", dateISO: "2024-11-24", date: "24 Nov 2024", time: "09:20 AM", customer: "Karim Bike Parts", salesChannel: "Wholesale", customerType: "Wholesale Customer", salesman: "Hasan Mahmud", items: 15, totalAmount: 14200, paid: 10000, due: 4200, discountAmount: 450, specialDiscount: 200, paymentMethod: "bkash", status: "Due" },
+  { id: "sl3", serial: 123, invoiceNo: "SL-000123", dateISO: "2024-11-23", date: "23 Nov 2024", time: "06:15 PM", customer: "Walk-in Customer", salesChannel: "Retail", customerType: "Retail Customer", salesman: "Rafiq Islam", items: 2, totalAmount: 1180, paid: 1000, due: 180, paymentMethod: "nagad", status: "Due" },
+  { id: "sl4", serial: 122, invoiceNo: "SL-000122", dateISO: "2024-11-23", date: "23 Nov 2024", time: "03:40 PM", customer: "Sohan Motors", salesChannel: "Retail", customerType: "Retail Customer", salesman: "Rafiq Islam", items: 4, totalAmount: 2960, paid: 2960, due: 0, paymentMethod: "bank", status: "Paid" },
+  { id: "sl5", serial: 121, invoiceNo: "SL-000121", dateISO: "2024-11-22", date: "22 Nov 2024", time: "11:22 AM", customer: "Mizan Auto", salesChannel: "Dealer", customerType: "Dealer / Distributor", salesman: "Hasan Mahmud", items: 32, totalAmount: 28500, paid: 28500, due: 0, discountAmount: 1200, specialDiscount: 500, managerOverride: true, paymentMethod: "cash", status: "Paid" },
+  { id: "sl6", serial: 120, invoiceNo: "SL-000120", dateISO: "2024-11-22", date: "22 Nov 2024", time: "10:10 AM", customer: "Alif Enterprise", salesChannel: "Wholesale", customerType: "Wholesale Customer", salesman: "Karim Mia", items: 18, totalAmount: 16500, paid: 12000, due: 4500, discountAmount: 300, paymentMethod: "bkash", status: "Due" },
+  { id: "sl7", serial: 119, invoiceNo: "SL-000119", dateISO: "2024-11-21", date: "21 Nov 2024", time: "05:30 PM", customer: "Tarek Auto Parts", salesChannel: "Dealer", customerType: "Dealer / Distributor", salesman: "Hasan Mahmud", items: 24, totalAmount: 22400, paid: 22400, due: 0, discountAmount: 800, paymentMethod: "nagad", status: "Paid" },
+  { id: "sl8", serial: 118, invoiceNo: "SL-000118", dateISO: "2024-11-21", date: "21 Nov 2024", time: "01:15 PM", customer: "Friends Motors", salesChannel: "Retail", customerType: "Retail Customer", salesman: "Rafiq Islam", items: 3, totalAmount: 1950, paid: 1500, due: 450, paymentMethod: "bank", status: "Due" },
+  { id: "sl9", serial: 117, invoiceNo: "SL-000117", dateISO: "2024-11-20", date: "20 Nov 2024", time: "04:20 PM", customer: "Rafiq Bike House", salesChannel: "Wholesale", customerType: "Wholesale Customer", salesman: "Karim Mia", items: 12, totalAmount: 9600, paid: 9600, due: 0, discountAmount: 250, paymentMethod: "cash", status: "Paid" },
+  { id: "sl10", serial: 116, invoiceNo: "SL-000116", dateISO: "2024-11-20", date: "20 Nov 2024", time: "11:05 AM", customer: "New Star Auto", salesChannel: "Retail", customerType: "Retail Customer", salesman: "Rafiq Islam", items: 2, totalAmount: 1400, paid: 1000, due: 400, paymentMethod: "bkash", status: "Due" },
 ];
 
 export const totalInvoiceCount = 320;

@@ -1,8 +1,13 @@
 import type { LucideIcon } from "lucide-react";
 import { FileText, PieChart, ShoppingCart, Users } from "lucide-react";
-import { initialCustomers } from "@/data/customers";
+import { getCustomerPriceTier, initialCustomers } from "@/data/customers";
 import { dailyPerformance } from "@/data/dashboard";
-import { initialProducts, type ProductCategory } from "@/data/products";
+import {
+  getEffectiveDealerPrice,
+  getEffectiveWholesalePrice,
+  initialProducts,
+  type ProductCategory,
+} from "@/data/products";
 import { formatCurrency, formatNumber } from "@/lib/currency";
 import type { Trend } from "@/lib/trend";
 
@@ -98,6 +103,7 @@ export interface SalesReportRow {
   date: string;
   invoiceNo: string;
   customerName: string;
+  salesChannel?: "Retail" | "Wholesale" | "Dealer";
   productName: string;
   category: ProductCategory;
   quantity: number;
@@ -106,17 +112,26 @@ export interface SalesReportRow {
   status: SalesReportStatus;
 }
 
-const customerNames = initialCustomers.map((customer) => customer.name);
-
 export const totalSalesReportEntries = 48;
 
 export const salesReportRows: SalesReportRow[] = Array.from({ length: totalSalesReportEntries }, (_, index) => {
   const product = initialProducts[index % initialProducts.length];
-  const customerName = customerNames[(index + 3) % customerNames.length];
+  const customer = initialCustomers[(index + 3) % initialCustomers.length];
+  const tier = getCustomerPriceTier(customer.type, customer.group);
+  const salesChannel: "Retail" | "Wholesale" | "Dealer" =
+    tier === "dealer" ? "Dealer" : tier === "wholesale" ? "Wholesale" : "Retail";
   const dayOffset = index % 24;
   const date = new Date(2024, 10, 24 - dayOffset);
-  const quantity = 1 + ((index * 3 + 2) % 8);
-  const unitPrice = product.sellingPrice;
+  const quantity =
+    salesChannel === "Retail"
+      ? 1 + ((index * 3 + 2) % 6)
+      : 10 + ((index * 3 + 2) % 15);
+  const unitPrice =
+    salesChannel === "Dealer"
+      ? getEffectiveDealerPrice(product)
+      : salesChannel === "Wholesale"
+      ? getEffectiveWholesalePrice(product)
+      : product.sellingPrice;
   const invoiceNumber = 125 - index;
 
   return {
@@ -124,7 +139,8 @@ export const salesReportRows: SalesReportRow[] = Array.from({ length: totalSales
     dateISO: date.toISOString().slice(0, 10),
     date: formatReportDate(date),
     invoiceNo: `INV-2024-${String(invoiceNumber).padStart(5, "0")}`,
-    customerName,
+    customerName: customer.name,
+    salesChannel,
     productName: product.name,
     category: product.category,
     quantity,
@@ -135,4 +151,4 @@ export const salesReportRows: SalesReportRow[] = Array.from({ length: totalSales
 });
 
 export const defaultSalesReportDateFrom = "2024-11-01";
-export const defaultSalesReportDateTo = "2024-11-24";
+export const defaultSalesReportDateTo = new Date().toISOString().slice(0, 10);

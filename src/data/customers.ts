@@ -9,9 +9,28 @@ export type CustomerGroup = "Retailer" | "Workshop" | "Distributor" | "Corporate
 
 export const customerGroups: CustomerGroup[] = ["Retailer", "Workshop", "Distributor", "Corporate"];
 
-export type CustomerType = "Regular Customer" | "Walk-in Customer";
+export type CustomerType =
+  | "Retail Customer"
+  | "Wholesale Customer"
+  | "Dealer / Distributor"
+  | "Regular Customer"
+  | "Walk-in Customer";
 
-export const customerTypes: CustomerType[] = ["Regular Customer", "Walk-in Customer"];
+export const customerTypes: CustomerType[] = [
+  "Retail Customer",
+  "Wholesale Customer",
+  "Dealer / Distributor",
+];
+
+export type PriceTier = "retail" | "wholesale" | "dealer";
+
+export function getCustomerPriceTier(type?: string, group?: string): PriceTier {
+  const t = (type || "").toLowerCase();
+  const g = (group || "").toLowerCase();
+  if (t.includes("dealer") || t.includes("distributor") || g === "distributor") return "dealer";
+  if (t.includes("wholesale") || g === "corporate") return "wholesale";
+  return "retail";
+}
 
 export type CustomerStatus = "Active" | "Inactive" | "Blocked";
 
@@ -45,6 +64,8 @@ export interface Customer {
   photoDataUrl?: string;
   advanceBalance?: number;
   openingBalance?: number;
+  specialContractPrices?: Record<string, number>;
+  wholesaleDiscountPercent?: number;
 }
 
 const avatarPalette = [
@@ -67,7 +88,7 @@ const customerSeeds: CustomerSeed[] = [
     id: "cus-001",
     customerId: "CUS-001",
     name: "Rahim Autos",
-    type: "Regular Customer",
+    type: "Retail Customer",
     contactPerson: "Md. Rahim Uddin",
     phone: "01712-345678",
     email: "rahim@autos.com",
@@ -85,7 +106,7 @@ const customerSeeds: CustomerSeed[] = [
     id: "cus-002",
     customerId: "CUS-002",
     name: "Karim Bike Parts",
-    type: "Regular Customer",
+    type: "Wholesale Customer",
     contactPerson: "Abdul Karim",
     phone: "01823-456789",
     email: "karim@bike.com",
@@ -98,12 +119,14 @@ const customerSeeds: CustomerSeed[] = [
     billingAddress: "Mirpur, Dhaka, Bangladesh",
     creditLimit: 80000,
     paymentTerms: "15 Days",
+    specialContractPrices: { "bp-001": 675, "of-002": 410 },
+    wholesaleDiscountPercent: 2,
   },
   {
     id: "cus-003",
     customerId: "CUS-003",
     name: "Sohan Motors",
-    type: "Regular Customer",
+    type: "Retail Customer",
     contactPerson: "Md. Sohan Khan",
     phone: "01911-223344",
     email: "sohan@motors.com",
@@ -121,11 +144,11 @@ const customerSeeds: CustomerSeed[] = [
     id: "cus-004",
     customerId: "CUS-004",
     name: "Mizan Auto",
-    type: "Regular Customer",
+    type: "Dealer / Distributor",
     contactPerson: "Mizanur Rahman",
     phone: "01798-765432",
     email: "mizan@auto.com",
-    group: "Corporate",
+    group: "Distributor",
     location: "Dhaka",
     totalPurchase: 520100,
     lastPurchaseDateISO: "2024-11-20",
@@ -134,12 +157,14 @@ const customerSeeds: CustomerSeed[] = [
     billingAddress: "Savar, Dhaka, Bangladesh",
     creditLimit: 150000,
     paymentTerms: "45 Days",
+    specialContractPrices: { "bp-001": 630, "cb-004": 4950 },
+    wholesaleDiscountPercent: 5,
   },
   {
     id: "cus-005",
     customerId: "CUS-005",
     name: "Alif Enterprise",
-    type: "Regular Customer",
+    type: "Wholesale Customer",
     contactPerson: "Alif Hossain",
     phone: "01845-667788",
     email: "alif@enterprise.com",
@@ -157,11 +182,11 @@ const customerSeeds: CustomerSeed[] = [
     id: "cus-006",
     customerId: "CUS-006",
     name: "Tarek Auto Parts",
-    type: "Regular Customer",
+    type: "Dealer / Distributor",
     contactPerson: "Tarek Ahmed",
     phone: "01671-998877",
     email: "tarek@auto.com",
-    group: "Workshop",
+    group: "Distributor",
     location: "Chattogram",
     totalPurchase: 45600,
     lastPurchaseDateISO: "2024-11-18",

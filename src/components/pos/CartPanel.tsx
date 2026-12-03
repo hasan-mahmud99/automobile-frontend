@@ -11,6 +11,10 @@ import { CURRENCY_SYMBOL, formatCurrency } from "@/lib/currency";
 export interface CartLine {
   product: Product;
   quantity: number;
+  unitPrice?: number;
+  priceSource?: "contract" | "dealer" | "wholesale" | "retail";
+  belowMinWholesaleQty?: boolean;
+  minWholesaleQty?: number;
 }
 
 export interface ActionMessage {
@@ -53,6 +57,11 @@ interface CartPanelProps {
   useAdvanceBalance?: boolean;
   onToggleUseAdvanceBalance?: () => void;
   advanceDeduction?: number;
+  priceTier?: "retail" | "wholesale" | "dealer";
+  specialDiscount?: number;
+  onSpecialDiscountChange?: (value: number) => void;
+  managerOverride?: boolean;
+  onRequestManagerUnlock?: () => void;
 }
 
 export default function CartPanel({
@@ -90,8 +99,15 @@ export default function CartPanel({
   useAdvanceBalance = false,
   onToggleUseAdvanceBalance,
   advanceDeduction = 0,
+  priceTier = "retail",
+  specialDiscount = 0,
+  onSpecialDiscountChange,
+  managerOverride = false,
+  onRequestManagerUnlock,
 }: CartPanelProps) {
   const totalItemCount = cartLines.reduce((sum, line) => sum + line.quantity, 0);
+  const hasBelowMinQtyWarning =
+    priceTier === "wholesale" && !managerOverride && cartLines.some((line) => line.belowMinWholesaleQty);
 
   function handleSetExactCash() {
     const net = Math.max(0, grandTotal - (useAdvanceBalance ? advanceDeduction : 0));
@@ -177,6 +193,10 @@ export default function CartPanel({
                   index={index + 1}
                   product={line.product}
                   quantity={line.quantity}
+                  unitPrice={line.unitPrice}
+                  priceSource={line.priceSource}
+                  belowMinWholesaleQty={line.belowMinWholesaleQty}
+                  minWholesaleQty={line.minWholesaleQty}
                   onIncrease={onIncrease}
                   onDecrease={onDecrease}
                   onRemove={onRemove}
@@ -186,6 +206,24 @@ export default function CartPanel({
           </table>
         )}
       </div>
+
+      {/* Wholesale Minimum Qty Warning */}
+      {hasBelowMinQtyWarning && (
+        <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] text-amber-800">
+          <span>
+            Some items are below min wholesale qty (Retail rate applied).
+          </span>
+          {onRequestManagerUnlock && (
+            <button
+              type="button"
+              onClick={onRequestManagerUnlock}
+              className="shrink-0 rounded-lg bg-amber-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-amber-700 cursor-pointer"
+            >
+              Override (PIN)
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Totals Summary */}
       <div className="mt-2 space-y-1 text-xs">
@@ -201,6 +239,35 @@ export default function CartPanel({
           onValueChange={onDiscountValueChange}
           computedAmount={discountAmount}
         />
+        <div className="flex items-center justify-between text-slate-600">
+          <span>Manager Special Discount</span>
+          {managerOverride && onSpecialDiscountChange ? (
+            <div className="flex items-center gap-1.5">
+              <div className="flex items-center rounded-md border border-amber-300 bg-amber-50/40">
+                <span className="pl-1.5 text-[10px] text-amber-700">{CURRENCY_SYMBOL}</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={specialDiscount}
+                  onChange={(e) => onSpecialDiscountChange(Math.max(0, Number(e.target.value) || 0))}
+                  aria-label="Manager Special Discount"
+                  className="w-14 rounded-md bg-transparent py-0.5 px-1 text-right text-xs font-bold text-amber-800 focus:outline-none"
+                />
+              </div>
+              <span className="w-16 text-right font-medium text-amber-700 font-mono">
+                -{formatCurrency(specialDiscount)}
+              </span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={onRequestManagerUnlock}
+              className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-amber-50 hover:text-amber-700 hover:border-amber-200 cursor-pointer"
+            >
+              Unlock (PIN)
+            </button>
+          )}
+        </div>
         <div className="flex items-center justify-between text-slate-600">
           <span>VAT</span>
           <div className="flex items-center gap-1.5">

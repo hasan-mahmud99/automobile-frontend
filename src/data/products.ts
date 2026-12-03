@@ -78,6 +78,9 @@ export interface Product {
   brand: ProductBrand;
   purchasePrice: number;
   sellingPrice: number;
+  wholesalePrice?: number;
+  dealerPrice?: number;
+  minWholesaleQty?: number;
   stock: number;
   reorderLevel: number;
   unit: ProductUnit;
@@ -91,6 +94,79 @@ export interface Product {
   warehouse?: string;
 }
 
+export function getEffectiveWholesalePrice(product: Product): number {
+  return product.wholesalePrice && product.wholesalePrice > 0
+    ? product.wholesalePrice
+    : Math.max(Math.round(product.sellingPrice * 0.88), product.purchasePrice);
+}
+
+export function getEffectiveDealerPrice(product: Product): number {
+  return product.dealerPrice && product.dealerPrice > 0
+    ? product.dealerPrice
+    : Math.max(Math.round(product.sellingPrice * 0.80), product.purchasePrice);
+}
+
+export function getEffectiveMinWholesaleQty(product: Product): number {
+  return product.minWholesaleQty && product.minWholesaleQty > 0 ? product.minWholesaleQty : 10;
+}
+
+export interface ResolvedPosPrice {
+  unitPrice: number;
+  priceSource: "contract" | "dealer" | "wholesale" | "retail";
+  belowMinWholesaleQty: boolean;
+  minWholesaleQty: number;
+}
+
+export function resolvePosUnitPrice(
+  product: Product,
+  priceTier: "retail" | "wholesale" | "dealer",
+  quantity: number,
+  specialContractPrices?: Record<string, number>,
+  managerOverride = false
+): ResolvedPosPrice {
+  const minQty = getEffectiveMinWholesaleQty(product);
+  const contractPrice = specialContractPrices?.[product.id];
+  if (contractPrice && contractPrice > 0) {
+    return {
+      unitPrice: contractPrice,
+      priceSource: "contract",
+      belowMinWholesaleQty: false,
+      minWholesaleQty: minQty,
+    };
+  }
+  if (priceTier === "dealer") {
+    return {
+      unitPrice: getEffectiveDealerPrice(product),
+      priceSource: "dealer",
+      belowMinWholesaleQty: false,
+      minWholesaleQty: minQty,
+    };
+  }
+  if (priceTier === "wholesale") {
+    const meetsMin = quantity >= minQty;
+    if (meetsMin || managerOverride) {
+      return {
+        unitPrice: getEffectiveWholesalePrice(product),
+        priceSource: "wholesale",
+        belowMinWholesaleQty: !meetsMin,
+        minWholesaleQty: minQty,
+      };
+    }
+    return {
+      unitPrice: product.sellingPrice,
+      priceSource: "retail",
+      belowMinWholesaleQty: true,
+      minWholesaleQty: minQty,
+    };
+  }
+  return {
+    unitPrice: product.sellingPrice,
+    priceSource: "retail",
+    belowMinWholesaleQty: false,
+    minWholesaleQty: minQty,
+  };
+}
+
 export const initialProducts: Product[] = [
   {
     id: "bp-001",
@@ -99,7 +175,10 @@ export const initialProducts: Product[] = [
     category: "Bike Parts",
     brand: "Yamaha",
     purchasePrice: 500,
-    sellingPrice: 700,
+    sellingPrice: 800,
+    wholesalePrice: 700,
+    dealerPrice: 650,
+    minWholesaleQty: 10,
     stock: 25,
     reorderLevel: 10,
     unit: "pcs",
@@ -116,6 +195,9 @@ export const initialProducts: Product[] = [
     brand: "Honda",
     purchasePrice: 320,
     sellingPrice: 480,
+    wholesalePrice: 420,
+    dealerPrice: 385,
+    minWholesaleQty: 10,
     stock: 12,
     reorderLevel: 15,
     unit: "pcs",
@@ -132,6 +214,9 @@ export const initialProducts: Product[] = [
     brand: "NGK",
     purchasePrice: 250,
     sellingPrice: 400,
+    wholesalePrice: 340,
+    dealerPrice: 310,
+    minWholesaleQty: 12,
     stock: 8,
     reorderLevel: 10,
     unit: "pcs",
@@ -148,6 +233,9 @@ export const initialProducts: Product[] = [
     brand: "Exide",
     purchasePrice: 4500,
     sellingPrice: 5800,
+    wholesalePrice: 5250,
+    dealerPrice: 4950,
+    minWholesaleQty: 5,
     stock: 6,
     reorderLevel: 10,
     unit: "pcs",
@@ -164,6 +252,9 @@ export const initialProducts: Product[] = [
     brand: "Mobil",
     purchasePrice: 850,
     sellingPrice: 1200,
+    wholesalePrice: 1050,
+    dealerPrice: 980,
+    minWholesaleQty: 10,
     stock: 30,
     reorderLevel: 10,
     unit: "Liter (L)",
@@ -180,6 +271,9 @@ export const initialProducts: Product[] = [
     brand: "Denso",
     purchasePrice: 620,
     sellingPrice: 900,
+    wholesalePrice: 790,
+    dealerPrice: 730,
+    minWholesaleQty: 10,
     stock: 18,
     reorderLevel: 15,
     unit: "pcs",
@@ -196,6 +290,9 @@ export const initialProducts: Product[] = [
     brand: "KYB",
     purchasePrice: 1800,
     sellingPrice: 2500,
+    wholesalePrice: 2200,
+    dealerPrice: 2050,
+    minWholesaleQty: 6,
     stock: 4,
     reorderLevel: 10,
     unit: "pcs",
@@ -212,6 +309,9 @@ export const initialProducts: Product[] = [
     brand: "TVS",
     purchasePrice: 950,
     sellingPrice: 1400,
+    wholesalePrice: 1220,
+    dealerPrice: 1120,
+    minWholesaleQty: 10,
     stock: 20,
     reorderLevel: 10,
     unit: "set",
@@ -228,6 +328,9 @@ export const initialProducts: Product[] = [
     brand: "Bosch",
     purchasePrice: 1200,
     sellingPrice: 1800,
+    wholesalePrice: 1550,
+    dealerPrice: 1420,
+    minWholesaleQty: 8,
     stock: 15,
     reorderLevel: 15,
     unit: "pcs",
@@ -244,6 +347,9 @@ export const initialProducts: Product[] = [
     brand: "Yamaha",
     purchasePrice: 1600,
     sellingPrice: 2300,
+    wholesalePrice: 2000,
+    dealerPrice: 1850,
+    minWholesaleQty: 6,
     stock: 10,
     reorderLevel: 10,
     unit: "pcs",
@@ -260,6 +366,9 @@ export const initialProducts: Product[] = [
     brand: "Suzuki",
     purchasePrice: 450,
     sellingPrice: 650,
+    wholesalePrice: 570,
+    dealerPrice: 520,
+    minWholesaleQty: 10,
     stock: 28,
     reorderLevel: 15,
     unit: "pcs",
@@ -276,6 +385,9 @@ export const initialProducts: Product[] = [
     brand: "Honda",
     purchasePrice: 1500,
     sellingPrice: 1950,
+    wholesalePrice: 1750,
+    dealerPrice: 1650,
+    minWholesaleQty: 8,
     stock: 7,
     reorderLevel: 10,
     unit: "pcs",
@@ -293,6 +405,9 @@ export const initialProducts: Product[] = [
     brand: "Motul",
     purchasePrice: 1150,
     sellingPrice: 1450,
+    wholesalePrice: 1320,
+    dealerPrice: 1250,
+    minWholesaleQty: 12,
     stock: 45,
     reorderLevel: 15,
     unit: "Liter (L)",
@@ -310,6 +425,9 @@ export const initialProducts: Product[] = [
     brand: "Castrol",
     purchasePrice: 650,
     sellingPrice: 820,
+    wholesalePrice: 740,
+    dealerPrice: 700,
+    minWholesaleQty: 12,
     stock: 38,
     reorderLevel: 12,
     unit: "Liter (L)",
@@ -327,6 +445,9 @@ export const initialProducts: Product[] = [
     brand: "Mobil",
     purchasePrice: 520,
     sellingPrice: 680,
+    wholesalePrice: 600,
+    dealerPrice: 565,
+    minWholesaleQty: 12,
     stock: 50,
     reorderLevel: 15,
     unit: "Liter (L)",
@@ -344,6 +465,9 @@ export const initialProducts: Product[] = [
     brand: "Yamaha",
     purchasePrice: 580,
     sellingPrice: 750,
+    wholesalePrice: 670,
+    dealerPrice: 630,
+    minWholesaleQty: 12,
     stock: 32,
     reorderLevel: 10,
     unit: "Liter (L)",
@@ -361,6 +485,9 @@ export const initialProducts: Product[] = [
     brand: "Motul",
     purchasePrice: 720,
     sellingPrice: 950,
+    wholesalePrice: 840,
+    dealerPrice: 790,
+    minWholesaleQty: 10,
     stock: 24,
     reorderLevel: 8,
     unit: "pcs",
@@ -379,6 +506,9 @@ export const initialProducts: Product[] = [
     brand: "Yamaha",
     purchasePrice: 480,
     sellingPrice: 780,
+    wholesalePrice: 650,
+    dealerPrice: 580,
+    minWholesaleQty: 10,
     stock: 26,
     reorderLevel: 10,
     unit: "set",
@@ -396,6 +526,9 @@ export const initialProducts: Product[] = [
     brand: "Bosch",
     purchasePrice: 550,
     sellingPrice: 890,
+    wholesalePrice: 740,
+    dealerPrice: 670,
+    minWholesaleQty: 10,
     stock: 20,
     reorderLevel: 8,
     unit: "pcs",
@@ -413,6 +546,9 @@ export const initialProducts: Product[] = [
     brand: "Honda",
     purchasePrice: 680,
     sellingPrice: 1050,
+    wholesalePrice: 880,
+    dealerPrice: 800,
+    minWholesaleQty: 10,
     stock: 18,
     reorderLevel: 6,
     unit: "pcs",
@@ -430,6 +566,9 @@ export const initialProducts: Product[] = [
     brand: "Yamaha",
     purchasePrice: 380,
     sellingPrice: 620,
+    wholesalePrice: 510,
+    dealerPrice: 460,
+    minWholesaleQty: 10,
     stock: 35,
     reorderLevel: 10,
     unit: "pcs",
@@ -447,6 +586,9 @@ export const initialProducts: Product[] = [
     brand: "Steelbird",
     purchasePrice: 1650,
     sellingPrice: 2200,
+    wholesalePrice: 1950,
+    dealerPrice: 1820,
+    minWholesaleQty: 6,
     stock: 14,
     reorderLevel: 5,
     unit: "pcs",
@@ -464,6 +606,9 @@ export const initialProducts: Product[] = [
     brand: "Bosch",
     purchasePrice: 1100,
     sellingPrice: 1650,
+    wholesalePrice: 1420,
+    dealerPrice: 1300,
+    minWholesaleQty: 8,
     stock: 16,
     reorderLevel: 5,
     unit: "set",
@@ -482,6 +627,9 @@ export const initialProducts: Product[] = [
     brand: "TVS",
     purchasePrice: 420,
     sellingPrice: 650,
+    wholesalePrice: 560,
+    dealerPrice: 500,
+    minWholesaleQty: 10,
     stock: 22,
     reorderLevel: 8,
     unit: "set",
@@ -499,6 +647,9 @@ export const initialProducts: Product[] = [
     brand: "Yamaha",
     purchasePrice: 1350,
     sellingPrice: 1850,
+    wholesalePrice: 1620,
+    dealerPrice: 1500,
+    minWholesaleQty: 6,
     stock: 12,
     reorderLevel: 5,
     unit: "set",
@@ -613,8 +764,15 @@ export function loadStoredProducts(): Product[] {
       if (item.id) seenIds.add(item.id);
       if (codeKey) seenCodes.add(codeKey);
 
+      const seedMatch = initialProducts.find(
+        (sp) => sp.id === item.id || sp.code.toLowerCase() === codeKey
+      );
+
       deduplicated.push({
         ...item,
+        wholesalePrice: item.wholesalePrice ?? seedMatch?.wholesalePrice ?? getEffectiveWholesalePrice(item),
+        dealerPrice: item.dealerPrice ?? seedMatch?.dealerPrice ?? getEffectiveDealerPrice(item),
+        minWholesaleQty: item.minWholesaleQty ?? seedMatch?.minWholesaleQty ?? 10,
         icon: getCategoryIcon(item.category),
         iconClassName: item.iconClassName || "bg-slate-100 text-slate-600",
       });

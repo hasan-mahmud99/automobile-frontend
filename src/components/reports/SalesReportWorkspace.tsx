@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -41,7 +41,9 @@ import SalesReportFilterBar, {
 import SalesReportPageHeader from "@/components/reports/SalesReportPageHeader";
 import ViewSalesInvoiceModal from "@/components/reports/ViewSalesInvoiceModal";
 import { recordAuditLog } from "@/data/audit";
+import { getCustomerPriceTier, loadStoredCustomers } from "@/data/customers";
 import { loadStoredSalesReturns } from "@/data/returns";
+import { getStoredSalesInvoices, type SalesInvoice } from "@/data/sales";
 import {
   defaultSalesReportDateFrom,
   defaultSalesReportDateTo,
@@ -70,6 +72,7 @@ export default function SalesReportWorkspace() {
   const [dateFrom, setDateFrom] = useState(defaultSalesReportDateFrom);
   const [dateTo, setDateTo] = useState(defaultSalesReportDateTo);
   const [category, setCategory] = useState("all");
+  const [salesChannel, setSalesChannel] = useState("all");
   const [status, setStatus] = useState("all");
   const [sortBy, setSortBy] = useState<SalesReportSortBy>("newest");
   const [currentPage, setCurrentPage] = useState(1);
@@ -80,6 +83,82 @@ export default function SalesReportWorkspace() {
   const [isViewOpen, setIsViewOpen] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [actionMessage, setActionMessage] = useState<ActionMessage | null>(null);
+
+  useEffect(() => {
+    function syncSalesFromStore() {
+      const storedInvoices = getStoredSalesInvoices();
+      const customers = loadStoredCustomers();
+      const custByName = new Map(customers.map((c) => [c.name.toLowerCase(), c]));
+
+      const liveRows: SalesReportRow[] = [];
+      for (const inv of storedInvoices) {
+        const cust = custByName.get(inv.customer.toLowerCase());
+        const inferredChannel: "Retail" | "Wholesale" | "Dealer" =
+          inv.salesChannel ||
+          (cust
+            ? (() => {
+                const tier = getCustomerPriceTier(cust.type, cust.group);
+                return tier === "dealer" ? "Dealer" : tier === "wholesale" ? "Wholesale" : "Retail";
+              })()
+            : "Retail");
+        const reportStatus: SalesReportRow["status"] =
+          inv.status === "Paid" ? "Completed" : "Pending";
+
+        if (inv.lines && inv.lines.length > 0) {
+          inv.lines.forEach((line, idx) => {
+            const lineTotal = Math.max(line.quantity * line.unitPrice - (line.discount || 0), 0);
+            liveRows.push({
+              id: `${inv.id}-line-${idx + 1}`,
+              dateISO: inv.dateISO,
+              date: inv.date,
+              invoiceNo: inv.invoiceNo,
+              customerName: inv.customer,
+              salesChannel: inferredChannel,
+              productName: line.product.name,
+              category: line.product.category,
+              quantity: line.quantity,
+              unitPrice: line.unitPrice,
+              total: lineTotal,
+              status: reportStatus,
+            });
+          });
+        } else {
+          liveRows.push({
+            id: inv.id,
+            dateISO: inv.dateISO,
+            date: inv.date,
+            invoiceNo: inv.invoiceNo,
+            customerName: inv.customer,
+            salesChannel: inferredChannel,
+            productName: `${inv.items} Item(s) — Invoice`,
+            category: "Bike Parts",
+            quantity: inv.items || 1,
+            unitPrice: inv.items > 0 ? Math.round(inv.totalAmount / inv.items) : inv.totalAmount,
+            total: inv.totalAmount,
+            status: reportStatus,
+          });
+        }
+      }
+
+      const liveInvoiceNos = new Set(liveRows.map((r) => r.invoiceNo));
+      const remainingSeed = salesReportRows.filter((r) => !liveInvoiceNos.has(r.invoiceNo));
+      const merged = [...liveRows, ...remainingSeed];
+      setRows(merged);
+
+      const maxDate = merged.reduce((max, r) => (r.dateISO > max ? r.dateISO : max), "");
+      if (maxDate) {
+        setDateTo((curr) => (maxDate > curr ? maxDate : curr));
+      }
+    }
+
+    syncSalesFromStore();
+    window.addEventListener("salesUpdated", syncSalesFromStore);
+    window.addEventListener("storage", syncSalesFromStore);
+    return () => {
+      window.removeEventListener("salesUpdated", syncSalesFromStore);
+      window.removeEventListener("storage", syncSalesFromStore);
+    };
+  }, []);
 
   function showMessage(message: ActionMessage) {
     setActionMessage(message);
@@ -152,6 +231,7 @@ export default function SalesReportWorkspace() {
     dateFrom !== defaultSalesReportDateFrom ||
     dateTo !== defaultSalesReportDateTo ||
     category !== "all" ||
+    salesChannel !== "all" ||
     status !== "all" ||
     sortBy !== "newest";
 
@@ -171,11 +251,19 @@ export default function SalesReportWorkspace() {
         (!dateFrom || row.dateISO >= dateFrom) &&
         (!dateTo || row.dateISO <= dateTo);
       const matchesCategory = category === "all" || row.category === category;
+      const rowChannel = row.salesChannel || "Retail";
+      const matchesChannel =
+        salesChannel === "all" ||
+        (salesChannel === "wholesale-dealer"
+          ? rowChannel === "Wholesale" || rowChannel === "Dealer"
+          : salesChannel === "bulk"
+          ? row.quantity >= 10
+          : rowChannel === salesChannel);
       const matchesStatus = status === "all" || row.status === status;
 
-      return matchesSearch && matchesDate && matchesCategory && matchesStatus;
+      return matchesSearch && matchesDate && matchesCategory && matchesChannel && matchesStatus;
     });
-  }, [rows, search, dateFrom, dateTo, category, status]);
+  }, [rows, search, dateFrom, dateTo, category, salesChannel, status]);
 
   const sortedRows = useMemo(() => {
     const list = [...filteredRows];
@@ -207,6 +295,7 @@ export default function SalesReportWorkspace() {
     setDateFrom(defaultSalesReportDateFrom);
     setDateTo(defaultSalesReportDateTo);
     setCategory("all");
+    setSalesChannel("all");
     setStatus("all");
     setSortBy("newest");
     setCurrentPage(1);
@@ -582,6 +671,11 @@ export default function SalesReportWorkspace() {
             category={category}
             onCategoryChange={(v) => {
               setCategory(v);
+              setCurrentPage(1);
+            }}
+            salesChannel={salesChannel}
+            onSalesChannelChange={(v) => {
+              setSalesChannel(v);
               setCurrentPage(1);
             }}
             status={status}

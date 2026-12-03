@@ -221,7 +221,7 @@ export function getProductDetail(code: string): ProductDetail | null {
   const totalRevenue = totalSold * product.sellingPrice;
   const profitPerUnit = product.sellingPrice - product.purchasePrice;
   const profitMargin = product.sellingPrice > 0 ? (profitPerUnit / product.sellingPrice) * 100 : 0;
-  const mrp = Math.round((product.sellingPrice * 1.06) / 5) * 5;
+  const mrp = product.sellingPrice;
 
   return {
     product,
