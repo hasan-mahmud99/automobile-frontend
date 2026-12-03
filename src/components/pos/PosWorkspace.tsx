@@ -73,10 +73,7 @@ export default function PosWorkspace() {
   const [priceTier, setPriceTier] = useState<PriceTier>("retail");
   const [managerOverride, setManagerOverride] = useState(false);
   const [specialDiscount, setSpecialDiscount] = useState(0);
-  const [isManagerPinModalOpen, setIsManagerPinModalOpen] = useState(false);
   const [isClearCartModalOpen, setIsClearCartModalOpen] = useState(false);
-  const [managerPinInput, setManagerPinInput] = useState("");
-  const [managerPinError, setManagerPinError] = useState("");
   const [vatPercent, setVatPercent] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodId>("cash");
   const [useAdvanceBalance, setUseAdvanceBalance] = useState(false);
@@ -349,7 +346,7 @@ export default function PosWorkspace() {
     discountMode === "percent"
       ? subtotal * (discountValue / 100)
       : Math.min(discountValue, subtotal);
-  const appliedSpecialDiscount = managerOverride ? Math.min(specialDiscount, Math.max(subtotal - discountAmount, 0)) : 0;
+  const appliedSpecialDiscount = Math.min(specialDiscount, Math.max(subtotal - discountAmount, 0));
   const taxableAmount = Math.max(subtotal - discountAmount - appliedSpecialDiscount, 0);
   const vatAmount = taxableAmount * (vatPercent / 100);
   const grandTotal = taxableAmount + vatAmount;
@@ -861,15 +858,11 @@ export default function PosWorkspace() {
         onPriceTierChange={setPriceTier}
         managerOverride={managerOverride}
         onRequestManagerUnlock={() => {
-          if (managerOverride) {
-            setManagerOverride(false);
-            setSpecialDiscount(0);
-            showToast("Manager Override disabled.");
-          } else {
-            setManagerPinInput("");
-            setManagerPinError("");
-            setIsManagerPinModalOpen(true);
-          }
+          setManagerOverride((prev) => {
+            const next = !prev;
+            showToast(next ? "Wholesale min-qty override enabled." : "Wholesale min-qty override disabled.");
+            return next;
+          });
         }}
       />
 
@@ -1007,9 +1000,8 @@ export default function PosWorkspace() {
             onSpecialDiscountChange={setSpecialDiscount}
             managerOverride={managerOverride}
             onRequestManagerUnlock={() => {
-              setManagerPinInput("");
-              setManagerPinError("");
-              setIsManagerPinModalOpen(true);
+              setManagerOverride(true);
+              showToast("Wholesale min-qty override enabled.");
             }}
           />
         </div>
@@ -1113,65 +1105,6 @@ export default function PosWorkspace() {
                 className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-rose-700 cursor-pointer"
               >
                 Clear All Items
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Manager Override / Special Discount PIN Modal */}
-      {isManagerPinModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
-            <h3 className="text-base font-bold text-slate-900">Manager Authorization</h3>
-            <p className="mt-1 text-xs text-slate-500">
-              Enter Manager PIN (default: <span className="font-mono font-bold text-slate-700">1234</span>) to unlock wholesale min-qty override &amp; special discount.
-            </p>
-            <input
-              type="password"
-              value={managerPinInput}
-              onChange={(e) => {
-                setManagerPinInput(e.target.value);
-                setManagerPinError("");
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  if (managerPinInput.trim() === "1234") {
-                    setManagerOverride(true);
-                    setIsManagerPinModalOpen(false);
-                    showToast("Manager Override & Special Discount unlocked!");
-                  } else {
-                    setManagerPinError("Invalid PIN. Try 1234.");
-                  }
-                }
-              }}
-              placeholder="Enter PIN (1234)"
-              autoFocus
-              className="mt-3 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-mono text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
-            />
-            {managerPinError && <p className="mt-1 text-xs font-medium text-rose-600">{managerPinError}</p>}
-            <div className="mt-4 flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setIsManagerPinModalOpen(false)}
-                className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (managerPinInput.trim() === "1234") {
-                    setManagerOverride(true);
-                    setIsManagerPinModalOpen(false);
-                    showToast("Manager Override & Special Discount unlocked!");
-                  } else {
-                    setManagerPinError("Invalid PIN. Try 1234.");
-                  }
-                }}
-                className="rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-700 cursor-pointer"
-              >
-                Unlock
               </button>
             </div>
           </div>

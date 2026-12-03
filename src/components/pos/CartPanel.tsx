@@ -219,7 +219,7 @@ export default function CartPanel({
               onClick={onRequestManagerUnlock}
               className="shrink-0 rounded-lg bg-amber-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-amber-700 cursor-pointer"
             >
-              Override (PIN)
+              Override Min Qty
             </button>
           )}
         </div>
@@ -239,35 +239,27 @@ export default function CartPanel({
           onValueChange={onDiscountValueChange}
           computedAmount={discountAmount}
         />
-        <div className="flex items-center justify-between text-slate-600">
-          <span>Manager Special Discount</span>
-          {managerOverride && onSpecialDiscountChange ? (
+        {onSpecialDiscountChange && (
+          <div className="flex items-center justify-between text-slate-600">
+            <span>Special Discount</span>
             <div className="flex items-center gap-1.5">
-              <div className="flex items-center rounded-md border border-amber-300 bg-amber-50/40">
-                <span className="pl-1.5 text-[10px] text-amber-700">{CURRENCY_SYMBOL}</span>
+              <div className="flex items-center rounded-md border border-slate-200 bg-white">
+                <span className="pl-1.5 text-[10px] text-slate-400">{CURRENCY_SYMBOL}</span>
                 <input
                   type="number"
                   min={0}
                   value={specialDiscount}
                   onChange={(e) => onSpecialDiscountChange(Math.max(0, Number(e.target.value) || 0))}
-                  aria-label="Manager Special Discount"
-                  className="w-14 rounded-md bg-transparent py-0.5 px-1 text-right text-xs font-bold text-amber-800 focus:outline-none"
+                  aria-label="Special Discount"
+                  className="w-14 rounded-md bg-transparent py-0.5 px-1 text-right text-xs font-bold text-slate-900 focus:outline-none"
                 />
               </div>
               <span className="w-16 text-right font-medium text-amber-700 font-mono">
                 -{formatCurrency(specialDiscount)}
               </span>
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={onRequestManagerUnlock}
-              className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-amber-50 hover:text-amber-700 hover:border-amber-200 cursor-pointer"
-            >
-              Unlock (PIN)
-            </button>
-          )}
-        </div>
+          </div>
+        )}
         <div className="flex items-center justify-between text-slate-600">
           <span>VAT</span>
           <div className="flex items-center gap-1.5">
